@@ -73,7 +73,7 @@ pip install -r requirements.txt
 pythonw Spectra.pyw
 ```
 
-`packaging\build.bat` builds `Spectra.exe`, and `SpectraSetup.exe` too if [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed. Pushing a `v*` tag builds the installer on GitHub and attaches it to a release.
+`packaging\build.bat` builds `Spectra.exe`, and `SpectraSetup.exe` too if [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed. Publishing a GitHub release (or pushing a `v*` tag) builds the installer and attaches it to the release.
 
 ```
 Spectra.pyw          start here
