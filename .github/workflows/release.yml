@@ -1,14 +1,24 @@
 name: Build installer
 
+# Every push to main builds SpectraSetup.exe on Windows and publishes it as the
+# release for the version in spectra/__init__.py (bump it for a new release).
 on:
   push:
-    tags: ["v*"]
-  release:
-    types: [published]
+    branches: [main]
+    paths:
+      - "spectra/**"
+      - "Spectra.pyw"
+      - "requirements.txt"
+      - "packaging/**"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   windows:
@@ -19,6 +29,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Read version
+        id: v
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path spectra\__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Install dependencies
         run: python -m pip install -r requirements.txt pyinstaller
@@ -40,10 +57,9 @@ jobs:
       - name: Build SpectraSetup.exe
         shell: pwsh
         run: |
-          $version = (Select-String -Path spectra\__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
-          & $iscc "/DAppVersion=$version" packaging\installer.iss
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" packaging\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4
@@ -51,9 +67,19 @@ jobs:
           name: SpectraSetup
           path: dist/SpectraSetup.exe
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: Spectra ${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           files: dist/SpectraSetup.exe
-          generate_release_notes: true
+          body: |
+            **Download `SpectraSetup.exe` below**, open it, and click Next → Install → Finish.
+
+            If Windows says "Windows protected your PC", click **More info → Run anyway**.
+
+            Saturation up to 300 %, digital vibrance up to 350, per-game looks, scene presets, shareable look codes, crosshair overlay, Dark Boost, Zoom, resolution and HDR presets, eye care and a phone remote.
+
+            made by TM
